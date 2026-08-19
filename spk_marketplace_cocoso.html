@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPK Marketplace - CoCoSo</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<div id="app" class="min-h-screen"></div>
+<script>
+const KEY="spk_marketplace_cocoso";
+const defaults={
+ alternatives:[
+  {id:"A1",name:"Shopee"},{id:"A2",name:"Tokopedia"},{id:"A3",name:"Lazada"},
+  {id:"A4",name:"Bukalapak"},{id:"A5",name:"TikTok Shop"}
+ ],
+ criteria:[
+  ["C1","Daya Saing Harga Produk","benefit",.15],["C2","Kualitas Produk","benefit",.10],
+  ["C3","Kualitas Layanan","benefit",.12],["C4","Keamanan Transaksi","benefit",.12],
+  ["C5","Kemudahan Penggunaan Aplikasi","benefit",.10],["C6","Kecepatan Pengiriman","benefit",.10],
+  ["C7","Promo dan Diskon","benefit",.09],["C8","Variasi Produk","benefit",.08],
+  ["C9","Metode Pembayaran","benefit",.07],["C10","Layanan Pengembalian Barang","benefit",.07]
+ ].map(([id,name,type,weight])=>({id,name,type,weight})),
+ ratings:{
+  A1:{C1:4,C2:5,C3:5,C4:5,C5:5,C6:5,C7:5,C8:5,C9:5,C10:4},
+  A2:{C1:4,C2:5,C3:5,C4:5,C5:4,C6:4,C7:4,C8:5,C9:5,C10:5},
+  A3:{C1:3,C2:4,C3:4,C4:4,C5:4,C6:4,C7:4,C8:4,C9:4,C10:4},
+  A4:{C1:3,C2:4,C3:3,C4:4,C5:3,C6:3,C7:3,C8:4,C9:4,C10:3},
+  A5:{C1:5,C2:4,C3:4,C4:4,C5:5,C6:4,C7:5,C8:4,C9:4,C10:3}
+ }
+};
+let s=JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(defaults);
+const save=()=>localStorage.setItem(KEY,JSON.stringify(s));
+const esc=x=>String(x).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+function calc(){
+ const A=s.alternatives,C=s.criteria,M=A.map(a=>C.map(c=>+s.ratings[a.id]?.[c.id]||0));
+ const N=M.map(row=>row.map((x,j)=>{
+  const col=M.map(r=>r[j]),mn=Math.min(...col),mx=Math.max(...col);
+  if(mx===mn)return 1;
+  return C[j].type==="cost"?(mx-x)/(mx-mn):(x-mn)/(mx-mn);
+ }));
+ const S=N.map(r=>r.reduce((z,x,j)=>z+C[j].weight*x,0));
+ const P=N.map(r=>r.reduce((z,x,j)=>z+Math.pow(Math.max(x,0),C[j].weight),0));
+ const total=S.reduce((z,x,i)=>z+x+P[i],0),minS=Math.min(...S),minP=Math.min(...P),maxS=Math.max(...S),maxP=Math.max(...P);
+ const out=A.map((a,i)=>{
+  const Kia=(S[i]+P[i])/total,Kib=S[i]/minS+P[i]/minP,Kic=(.5*S[i]+.5*P[i])/(.5*maxS+.5*maxP);
+  const Ki=Math.cbrt(Kia*Kib*Kic)+(Kia+Kib+Kic)/3;
+  return {name:a.name,Si:S[i],Pi:P[i],Kia,Kib,Kic,Ki};
+ }).sort((a,b)=>b.Ki-a.Ki);
+ return {M,N,S,P,out};
+}
+function table(head,rows){
+ return `<div class="overflow-auto"><table class="w-full text-sm"><thead><tr>${head.map(x=>`<th class="text-left px-3 py-3 border-b bg-slate-50">${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function layout(title,body){
+ return `<aside class="fixed left-0 top-0 bottom-0 w-64 bg-white border-r p-5 hidden md:block">
+ <div class="font-bold text-lg mb-1">SPK Marketplace</div><div class="text-xs text-slate-400 mb-7">Metode CoCoSo</div>
+ ${["dashboard","alternatives","criteria","weights","ratings","calculation","ranking","report"].map(x=>`<button onclick="page('${x}')" class="block w-full text-left px-3 py-2.5 rounded-lg hover:bg-indigo-50 mb-1">${({dashboard:"Dashboard",alternatives:"Data Alternatif",criteria:"Data Kriteria",weights:"Bobot Kriteria",ratings:"Penilaian",calculation:"Perhitungan CoCoSo",ranking:"Hasil Ranking",report:"Laporan"})[x]}</button>`).join("")}
+ <button onclick="localStorage.removeItem(KEY);location.reload()" class="mt-8 text-sm text-rose-600">Reset Data</button>
+ </aside>
+ <main class="md:ml-64 p-5 md:p-8"><div class="mb-7"><h1 class="text-2xl font-bold">${title}</h1><p class="text-sm text-slate-500">PT. Nusantara Ekspres Kilat</p></div>${body}</main>`;
+}
+function page(p){
+ const A=s.alternatives,C=s.criteria,r=calc(); let body="";
+ if(p==="dashboard")body=`<div class="grid md:grid-cols-4 gap-4">${[
+ ["Alternatif",A.length],["Kriteria",C.length],["Total Bobot",C.reduce((z,c)=>z+c.weight,0).toFixed(2)],["Rekomendasi",r.out[0]?.name||"-"]
+ ].map(x=>`<div class="bg-white border rounded-2xl p-5"><div class="text-sm text-slate-500">${x[0]}</div><div class="text-2xl font-bold mt-2">${x[1]}</div></div>`).join("")}</div>
+ <div class="bg-white border rounded-2xl p-5 mt-5"><h2 class="font-bold mb-4">Ranking Sementara</h2>${r.out.map((x,i)=>`<div class="flex justify-between py-3 border-b last:border-0"><span>${i+1}. ${esc(x.name)}</span><b>${x.Ki.toFixed(4)}</b></div>`).join("")}</div>`;
+ if(p==="alternatives")body=`<div class="bg-white border rounded-2xl p-5">${table(["Kode","Marketplace"],A.map(x=>`<tr><td class="px-3 py-3">${x.id}</td><td class="px-3 py-3 font-medium">${esc(x.name)}</td></tr>`).join(""))}</div>`;
+ if(p==="criteria")body=`<div class="bg-white border rounded-2xl p-5">${table(["Kode","Kriteria","Jenis","Bobot"],C.map(x=>`<tr><td class="px-3 py-3">${x.id}</td><td class="px-3 py-3">${esc(x.name)}</td><td class="px-3 py-3">${x.type}</td><td class="px-3 py-3">${x.weight.toFixed(2)}</td></tr>`).join(""))}</div>`;
+ if(p==="weights")body=`<div class="bg-white border rounded-2xl p-5 space-y-3">${C.map(c=>`<label class="grid grid-cols-12 gap-3 items-center"><span class="col-span-2">${c.id}</span><span class="col-span-7 text-sm">${esc(c.name)}</span><input data-w="${c.id}" type="number" step=".01" min="0" value="${c.weight}" class="col-span-3 border rounded-lg px-3 py-2"></label>`).join("")}<button onclick="saveWeights()" class="bg-indigo-600 text-white rounded-lg px-4 py-2">Simpan Bobot</button></div>`;
+ if(p==="ratings")body=`<div class="bg-white border rounded-2xl p-5">${table(["Marketplace",...C.map(c=>c.id)],A.map(a=>`<tr><td class="px-2 py-2 font-medium whitespace-nowrap">${esc(a.name)}</td>${C.map(c=>`<td class="px-2 py-2"><input data-r="${a.id}|${c.id}" type="number" min="0" max="5" step=".01" value="${s.ratings[a.id][c.id]||0}" class="w-16 border rounded px-2 py-1 text-center"></td>`).join("")}</tr>`).join(""))}<button onclick="saveRatings()" class="mt-4 bg-indigo-600 text-white rounded-lg px-4 py-2">Simpan Penilaian</button></div>`;
+ if(p==="calculation")body=`<div class="space-y-5">
+ <div class="bg-white border rounded-2xl p-5"><h2 class="font-bold mb-4">4.2.4 Matriks Keputusan</h2>${table(["Alternatif",...C.map(c=>c.id)],A.map((a,i)=>`<tr><td class="px-3 py-2 font-medium">${esc(a.name)}</td>${r.M[i].map(x=>`<td class="px-3 py-2">${x}</td>`).join("")}</tr>`).join(""))}</div>
+ <div class="bg-white border rounded-2xl p-5"><h2 class="font-bold mb-4">4.2.5 Normalisasi</h2>${table(["Alternatif",...C.map(c=>c.id)],A.map((a,i)=>`<tr><td class="px-3 py-2">${esc(a.name)}</td>${r.N[i].map(x=>`<td class="px-3 py-2">${x.toFixed(4)}</td>`).join("")}</tr>`).join(""))}</div>
+ <div class="bg-white border rounded-2xl p-5"><h2 class="font-bold mb-4">4.2.6–4.2.11 Nilai CoCoSo</h2>${table(["Alternatif","Si","Pi","Kia","Kib","Kic","Ki"],r.out.map(x=>`<tr><td class="px-3 py-2">${esc(x.name)}</td><td class="px-3 py-2">${x.Si.toFixed(4)}</td><td class="px-3 py-2">${x.Pi.toFixed(4)}</td><td class="px-3 py-2">${x.Kia.toFixed(4)}</td><td class="px-3 py-2">${x.Kib.toFixed(4)}</td><td class="px-3 py-2">${x.Kic.toFixed(4)}</td><td class="px-3 py-2 font-bold">${x.Ki.toFixed(4)}</td></tr>`).join(""))}</div></div>`;
+ if(p==="ranking")body=`<div class="bg-white border rounded-2xl p-5"><div class="rounded-xl bg-indigo-50 p-5 mb-5"><div class="text-sm text-indigo-600">Rekomendasi Terbaik</div><div class="text-2xl font-bold">${esc(r.out[0]?.name||"-")}</div><div>Ki = ${r.out[0]?.Ki.toFixed(4)||"-"}</div></div>${table(["Peringkat","Marketplace","Nilai Ki"],r.out.map((x,i)=>`<tr><td class="px-3 py-3">${i+1}</td><td class="px-3 py-3 font-semibold">${esc(x.name)}</td><td class="px-3 py-3">${x.Ki.toFixed(4)}</td></tr>`).join(""))}</div>`;
+ if(p==="report")body=`<div class="bg-white border rounded-2xl p-8" id="report"><div class="text-center mb-7"><h2 class="text-xl font-bold">LAPORAN HASIL SPK</h2><p>Pemilihan Marketplace Terbaik untuk Belanja Online</p><p class="text-sm text-slate-500">PT. Nusantara Ekspres Kilat — Metode CoCoSo</p></div>${table(["Peringkat","Marketplace","Ki"],r.out.map((x,i)=>`<tr><td class="px-3 py-3">${i+1}</td><td class="px-3 py-3">${esc(x.name)}</td><td class="px-3 py-3">${x.Ki.toFixed(4)}</td></tr>`).join(""))}<p class="mt-6 text-sm">Marketplace dengan nilai preferensi tertinggi adalah <b>${esc(r.out[0]?.name||"-")}</b> dengan nilai <b>${r.out[0]?.Ki.toFixed(4)||"-"}</b>.</p><button onclick="printReport()" class="mt-5 bg-indigo-600 text-white rounded-lg px-4 py-2">Cetak / PDF</button></div>`;
+ document.getElementById("app").innerHTML=layout(({dashboard:"Dashboard",alternatives:"Data Alternatif",criteria:"Data Kriteria",weights:"Bobot Kriteria",ratings:"Penilaian Alternatif",calculation:"Perhitungan CoCoSo",ranking:"Hasil Ranking",report:"Laporan"})[p],body);
+}
+function saveWeights(){
+ document.querySelectorAll("[data-w]").forEach(i=>s.criteria.find(c=>c.id===i.dataset.w).weight=+i.value||0);
+ save(); page("weights");
+}
+function saveRatings(){
+ document.querySelectorAll("[data-r]").forEach(i=>{let [a,c]=i.dataset.r.split("|");s.ratings[a][c]=+i.value||0});
+ save(); alert("Penilaian berhasil disimpan."); page("ratings");
+}
+function printReport(){let w=window.open("","_blank");w.document.write("<html><head><title>Laporan SPK</title><script src='https://cdn.tailwindcss.com'><\/script></head><body>"+document.getElementById("report").outerHTML+"</body></html>");w.document.close();w.print();}
+page("dashboard");
+</script>
+</body>
+</html>
